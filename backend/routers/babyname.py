@@ -1,39 +1,63 @@
 from fastapi import APIRouter, HTTPException
-from models import BabyNameEntry, BabyNameUpdate
+from models import Users, BabyNameUpdate
+from routers.supabase_client import supabase
 
-router = APIRouter(prefix="/babyname")
-
-# In-memory store
-babyname = {}  # key: user_id, value: baby_name
+babyname = APIRouter(prefix="/{user_id}/babyname")
 
 
 ### Endpoints ###
 
 # GET: retrieve baby name for a user
-@router.get("/{user_id}")
-def get_babyname(user_id: int):
-    if user_id not in babyname:
-        raise HTTPException(status_code=404, detail="No name found")
-    return {"user_id": user_id, "baby_name": babyname[user_id]}
+@babyname.get("")
+async def get_babyname(user_id: int):
+    # Step 1: Fetch user
+    user_response = supabase.table("users").select("*").eq("user_id", user_id).single().execute()
+    user = user_response.data
 
-# POST: add a new baby name for a user
-@router.post("")
-def add_babyname(entry: BabyNameEntry):
-    babyname[entry.user_id] = entry.baby_name
-    return {"status": "added", "entry": entry}
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    role = user.get("role")
+
+    if not role:
+        raise HTTPException(status_code=400, detail="User role is undefined")
+
+    # Step 2: If mom, return her babyname
+    if role == "mom":
+        return {"user_id": user_id, "babyname": user.get("babyname")}
+
+    # Step 3: If supporter, fetch mom's babyname via partner_id
+    elif role == "dad":
+        partner_id = user.get("partner_id")
+        if not partner_id:
+            raise HTTPException(status_code=404, detail="Supporter has no linked partner")
+        mom_response = supabase.table("users").select("babyname").eq("user_id", partner_id).single().execute()
+        mom = mom_response.data
+        if not mom:
+            raise HTTPException(status_code=404, detail="Linked mom not found")
+        return {"user_id": partner_id, "babyname": mom.get("babyname")}
+
+    # Step 4: Unknown role
+    raise HTTPException(status_code=400, detail=f"Invalid role: {role}")
+
+
 
 # PATCH: update baby name for a user
-@router.patch("/{user_id}")
-def update_babyname(user_id: int, update: BabyNameUpdate):
-    if user_id not in babyname:
-        raise HTTPException(status_code=404, detail="No name found for this user")
-    babyname[user_id] = update.baby_name
-    return {"status": "updated", "user_id": user_id, "baby_name": update.baby_name}
+@babyname.patch("")
+async def set_babyname(user_id: int, update: BabyNameUpdate):
+    user = supabase.table("users").select("*").eq("user_id", user_id).single().execute()
+    if user.data["role"] != "mom":
+        raise HTTPException(status_code=403, detail="Only moms can set babyname")
+    supabase.table("users").update({"babyname": update.babyname}).eq("user_id", user_id).execute()
+    return {"status": "babyname set"}
+
+
 
 # DELETE: remove baby name entry for a user
-@router.delete("/{user_id}")
-def delete_babyname(user_id: int):
-    if user_id not in babyname:
-        raise HTTPException(status_code=404, detail="No name found to delete")
-    del babyname[user_id]
-    return {"status": "deleted", "user_id": user_id}
+@babyname.delete("")
+async def delete_babyname(user_id: int):
+    user = supabase.table("users").select("*").eq("user_id", user_id).single().execute()
+    if user.data["role"] != "mom":
+        raise HTTPException(status_code=403, detail="Only moms can delete babyname")
+    supabase.table("users").update({"babyname": None}).eq("user_id", user_id).execute()
+    return {"status": "babyname deleted"}
