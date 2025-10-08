@@ -7,10 +7,7 @@ from pydantic import BaseModel
 from google import genai
 from google.genai.errors import APIError
 
-# --- 環境設定 ---
-# .envファイルを読み込み、環境変数からAPIキーを取得
-# NOTE: このファイルは backend/main.py から参照されるため、load_dotenv()は main.py側で呼ぶのが理想ですが、
-# 各ルーターファイルでも実行することで、単体テスト時の安定性を高めます。
+
 load_dotenv()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
@@ -72,7 +69,7 @@ async def convert_message(request: MessageRequest):
     # ---------------------------------------------
 
     try:
-        # Gemini APIを呼び出し (gemini-2.5-flashを推奨)
+        # Gemini APIを呼び出し
         response = client.models.generate_content(
             model='gemini-2.5-flash',
             contents=prompt,
