@@ -1,0 +1,101 @@
+version: 2.1
+
+# Orbs: 再利用可能なパッケージ。環境設定を簡素化します。
+orbs:
+  # Node.js環境（React用）
+  node: circleci/node@5.0.0
+  # Python環境（FastAPI用）
+  python: circleci/python@2.1.0
+  # Dockerのビルド・プッシュ（FastAPIのコンテナ化用）
+  docker: circleci/docker@2.1.0
+
+# --- Jobs: 個々のタスクを定義 ---
+jobs:
+  # 1. FastAPIバックエンドのテストとコンテナビルド
+  build_backend:
+    executor: python/default
+    # 実行環境はbackend/ディレクトリ
+    working_directory: ~/repo/backend
+    steps:
+      - checkout:
+          path: ~/repo
+          # IMPORTANT: Clean checkout to ensure no leftover files cause issues.
+          clean: true 
+      - python/install-packages:
+          # テストに必要な依存関係をインストール
+          pkg-manager: pip
+          args: [-e ., ".[test]"]
+      - run:
+          name: Run FastAPI Tests (e.g., Pytest)
+          command: |
+            # 仮のテストコマンド。実際はあなたのテストランナーに合わせて変更
+            pytest
+      - docker/build-and-push:
+          name: Build and Push Docker Image
+          # Dockerfileがあるディレクトリを指定
+          context: ~/repo/backend
+          # ECR/GCR/Docker Hubへプッシュするためのレジストリを指定
+          registry: $DOCKER_REGISTRY_URL # 環境変数で設定
+          # イメージ名とタグ（ブランチ名やコミットハッシュを使うことが多い）
+          repo: $DOCKER_IMAGE_NAME
+          tag: ${CIRCLE_SHA1} # SHA1をタグとして使用
+
+  # 2. Reactフロントエンドのテストとビルド
+  build_frontend:
+    executor: node/default
+    # 実行環境はfrontend/ディレクトリ
+    working_directory: ~/repo/frontend
+    steps:
+      - checkout:
+          path: ~/repo
+          # IMPORTANT: Clean checkout to ensure no leftover files cause issues.
+          clean: true
+      - node/install-packages:
+          pkg-manager: npm
+      - run:
+          name: Run React Tests (e.g., Jest)
+          command: npm run test -- --passWithNoTests # テスト実行
+      - run:
+          name: Create Production Build
+          command: npm run build
+      - persist_to_workspace:
+          # ビルド成果物（/buildディレクトリ）を後続のジョブ（デプロイ）で利用できるように保存
+          root: ~/repo/frontend
+          paths:
+            - build 
+
+  # 3. デプロイメント（全てのテストとビルドが成功した後）
+  deploy_production:
+    # 軽快なDocker executorを使用
+    docker:
+      - image: cimg/base:2023.10
+    steps:
+      - attach_workspace:
+          # Reactのビルド成果物を取り込み
+          at: ~/repo/frontend
+      - run:
+          name: Deploy to Cloud Platform (e.g., Cloud Run, S3/Vercel)
+          # ここに実際のデプロイコマンドを記述します
+          # 例: gcloud run deploy for backend, or aws s3 sync for frontend
+          command: |
+            echo "Deployment Placeholder: All tests passed. Deploying frontend build and backend container..."
+            # ... 実際のデプロイコード ...
+
+# --- Workflows: ジョブの実行順序を定義 ---
+workflows:
+  build_test_deploy:
+    jobs:
+      # 1. フロントエンドとバックエンドのテストを同時に実行 (並列処理)
+      - build_backend
+      - build_frontend
+      
+      # 2. デプロイは、両方のビルドが成功した場合にのみ実行
+      - deploy_production:
+          # このジョブはmainブランチでのみ実行
+          filters:
+            branches:
+              only: main
+          # build_backend と build_frontend が完了してから開始
+          requires:
+            - build_backend
+            - build_frontend
