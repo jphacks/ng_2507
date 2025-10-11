@@ -13,6 +13,7 @@ from google.genai import types
 
 
 
+
 # --- Gemini Model Selection ---
 GEMINI_MODEL = "gemini-2.5-flash"
 load_dotenv()  # Load .env file if present for local development
