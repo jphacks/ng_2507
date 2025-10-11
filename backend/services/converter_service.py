@@ -1,4 +1,5 @@
-# backend/services/converter_service.py
+# services/converter_service.py 
+
 import os
 import json
 from typing import Optional, Dict, Union
@@ -9,7 +10,6 @@ from routers.gemini_client import get_gemini_client
 from google import genai
 from google.genai.errors import APIError
 from google.genai import types
-
 
 
 # --- Gemini Model Selection ---
