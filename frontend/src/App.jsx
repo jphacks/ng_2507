@@ -1,35 +1,72 @@
 import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [message, setMessage] = useState('');
+
+  const handleSend = async () => {
+    if (!message.trim()) return; // 空メッセージは送信しない
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('送信成功:', data);
+        setMessage(''); // 送信後、入力欄をクリア
+      }
+    } catch (error) {
+      console.error('送信エラー:', error);
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      handleSend();
+    }
+  };
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
-}
+    <div className="Main">
+      {/* Left section - Light blue area */}
+    <div className="ChatBox">
+      <input
+        type="text"
+        placeholder="メッセージを書く"
+        className="TextBox"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        onKeyPress={handleKeyPress}
+      />
+      <button className="SendButton" onClick={handleSend}>
+        送信
+      </button>
+    </div>
 
-export default App
+
+        {/* Emergency notification button */}
+        <div>
+          <button className="EMButton">
+            <span className="text-[#000000] text-5xl font-normal leading-tight">
+              緊急
+              <br />
+              通知
+            </span>
+          </button>
+        </div>
+
+        {/* Labor pains button */}
+        <div>
+          <button className="PainButton">
+            <span className="text-[#000000] text-5xl font-normal">陣痛</span>
+          </button>
+        </div>
+      </div>
+  )
+ }
