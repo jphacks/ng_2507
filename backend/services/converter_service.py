@@ -1,4 +1,4 @@
-# services/message_service.py
+# services/converter_service.py 
 
 import os
 import json
@@ -19,7 +19,7 @@ load_dotenv()  # Load .env file if present for local development
 
 # --- CORE LOGIC ---
 
-async def check_message_aggression(message: str) -> Dict[str, Union[bool, str]]:
+async def check_converter_aggression(converter: str) -> Dict[str, Union[bool, str]]:
     """
     Gemini APIを使用して、メッセージが攻撃的かどうかを判定します。
     結果をJSON形式で解析します。
@@ -63,7 +63,7 @@ async def check_message_aggression(message: str) -> Dict[str, Union[bool, str]]:
                 ),
                 types.Content(
                     role="user", 
-                    parts=[types.Part(text=f"message: {message}")]
+                    parts=[types.Part(text=f"converter: {converter}")] # Changed 'message'
                 )
             ],
             config=generation_config
@@ -93,7 +93,7 @@ async def check_message_aggression(message: str) -> Dict[str, Union[bool, str]]:
 
 
 
-async def convert_message_for_partner(user_message: str) -> str:
+async def convert_converter_for_partner(user_converter: str) -> str:
     """
     Calls the Gemini API to convert the user's honest message into a soft, partner-friendly message.
     Raises ValueError on client failure or API issues, which the router will translate.
@@ -114,7 +114,7 @@ async def convert_message_for_partner(user_message: str) -> str:
 
     prompt = (
         f"以下の妊婦さんからの本音のメッセージを、上記のルールに従い、パートナーに送るための優しく角の立たない一通のメッセージ本文に変換してください。\n\n"
-        f"元のメッセージ (妊婦さんの本音):\n「{user_message}」\n\n"
+        f"元のメッセージ (妊婦さんの本音):\n「{user_converter}」\n\n" # Changed 'user_message'
         f"変換後のメッセージ本文:" 
     )
     # ---------------------------------------------
