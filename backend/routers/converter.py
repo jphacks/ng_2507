@@ -1,31 +1,32 @@
-# backend/routers/message.py
+# backend/routers/converter.py
 
 from fastapi import APIRouter, HTTPException, Depends, status
 # Import the new AggressionCheckResponse model
 from models import MessageRequest, MessageResponse, AggressionCheckResponse 
 from .auth_utils import get_current_user 
-from services import message_service # The Service layer handles AI logic
+from services import converter_service # The Service layer handles AI logic
 
 # --- ROUTER DEFINITION ---
-message = APIRouter(
-    prefix="/message", 
+converter = APIRouter(
+    prefix="/converter", 
     tags=["Message Conversion"],
     # Apply authentication dependency to all routes in this router
     dependencies=[Depends(get_current_user)] 
 )
 
-# --- 1. Aggression Check Endpoint (NEW) ---
-@message.post("/check_aggression", response_model=AggressionCheckResponse)
-async def check_message(request: MessageRequest, user_id: int = Depends(get_current_user)):
+# --- 1. Aggression Check Endpoint ---
+@converter.post("/check_aggression", response_model=AggressionCheckResponse)
+async def check_converter(request: MessageRequest, user_id: int = Depends(get_current_user)):
     """
     Receives a message and determines if its tone is aggressive or negative using AI.
     Requires JWT authentication.
     """
-    user_message = request.message
+    user_converter = request.message
     
     try:
         # Delegate AI logic (prompting, API call) to the service layer
-        result = await message_service.check_message_aggression(user_message)
+        # FIX 1: Updated function name to check_converter_aggression
+        result = await converter_service.check_converter_aggression(user_converter) 
         
         # Router returns the structured boolean response
         return AggressionCheckResponse(
@@ -38,10 +39,10 @@ async def check_message(request: MessageRequest, user_id: int = Depends(get_curr
         
         # Translate specific service errors into public HTTP responses
         if "GEMINI_CLIENT_UNAVAILABLE" in error_detail:
-             raise HTTPException(
+              raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE, 
                 detail="Message check service is unavailable. Please check the API key."
-            )
+              )
         elif "GEMINI_API_ERROR" in error_detail:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
@@ -55,17 +56,18 @@ async def check_message(request: MessageRequest, user_id: int = Depends(get_curr
             )
 
 # --- 2. Message Conversion Endpoint (Existing) ---
-@message.post("/convert", response_model=MessageResponse)
-async def convert_message(request: MessageRequest, user_id: int = Depends(get_current_user)):
+@converter.post("/convert", response_model=MessageResponse)
+async def convert_converter(request: MessageRequest, user_id: int = Depends(get_current_user)):
     """
     Receives a user message and converts it into a soft, partner-friendly message body.
     Requires JWT authentication.
     """
-    user_message = request.message
+    user_converter = request.message
     
     try:
         # Delegate all AI logic (prompting, API call) to the service layer
-        converted_text = await message_service.convert_message_for_partner(user_message)
+        # FIX 2: Updated function name to convert_converter_for_partner
+        converted_text = await converter_service.convert_converter_for_partner(user_converter) 
         
         # Router returns the final success response
         return MessageResponse(converted_message=converted_text)
@@ -75,15 +77,15 @@ async def convert_message(request: MessageRequest, user_id: int = Depends(get_cu
         
         # Router translates specific service errors into public HTTP responses
         if "GEMINI_CLIENT_UNAVAILABLE" in error_detail:
-             raise HTTPException(
+              raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE, 
                 detail="Message conversion service is unavailable. Please check the API key."
-            )
+              )
         elif "CONVERSION_FAILED_EMPTY_RESPONSE" in error_detail:
-             raise HTTPException(
+              raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
                 detail="AI failed to convert the message. Please try with different wording."
-            )
+              )
         elif "GEMINI_API_ERROR" in error_detail:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
