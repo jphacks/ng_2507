@@ -1,12 +1,16 @@
 # services/converter_service.py 
 
+import os
 import json
-from typing import Dict, Union
+from typing import Optional, Dict, Union
 from dotenv import load_dotenv
+from pydantic import BaseModel, Field
+from models import MessageRequest
 from routers.gemini_client import get_gemini_client
 from google import genai
 from google.genai.errors import APIError
 from google.genai import types
+
 
 
 
