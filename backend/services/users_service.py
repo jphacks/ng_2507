@@ -63,7 +63,7 @@ async def create_new_user(user_data: UserCreate) -> Users:
         raise ValueError("USER_EXISTS") 
 
     # 1. Dad's partner verification (Moved from Router)
-    if user_data.role == "dad":
+    if user_data.mom_or_dad == "dad":
         # Check if the required fields were provided (Router should handle initial Pydantic validation)
         if not user_data.partner_email or not user_data.partner_password:
              raise ValueError("MISSING_PARTNER_CREDENTIALS")
