@@ -1,0 +1,21 @@
+# Python specific
+__pycache__/
+*.pyc
+venv/
+.venv/
+.mypy_cache/
+.pytest_cache/
+
+# Node/React specific
+node_modules/
+build/
+dist/
+.env
+
+# IDE and OS specific
+.DS_Store
+.idea/
+.vscode/
+
+# Environment Variables (CRITICAL: Do not commit secrets)
+.env
