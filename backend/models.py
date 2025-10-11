@@ -17,7 +17,7 @@ class Users(BaseModel):
     user_id: Optional[int] = None 
     email: EmailStr
     password: str
-    role: Literal["mom", "dad"]
+    mom_or_dad: Literal["mom", "dad"]
     concieved_date: Optional[date] = None
     expected_delivery_date: Optional[date] = None
     babyname: Optional[str] = None
@@ -26,10 +26,10 @@ class Users(BaseModel):
     # Custom validator for role-dependent data (mandatory fields)
     @model_validator(mode="after")
     def check_role_specific_fields(self) -> "Users":
-        if self.role == "mom":
+        if self.mom_or_dad == "mom":
             if not self.concieved_date or not self.expected_delivery_date:
                 raise ValueError("Moms must provide conception and expected delivery dates.")
-        elif self.role == "dad":
+        elif self.mom_or_dad == "dad":
             if self.partner_id is None:
                 # The router must ensure this is set successfully after partner verification.
                 raise ValueError("Dads must be linked to a partner_id after successful verification.")
@@ -60,17 +60,35 @@ class TokenData(BaseModel):
     user_id: Optional[int] = None
     role: Optional[str] = None
 
+
 # --- Gemini スキーマ定義 ---
+
 class MessageRequest(BaseModel):
     """
-    リクエストボディのスキーマ: ユーザーから受け取る元のメッセージ
-    Schema for the request body: the original message from the user.
+    ユーザーから送信されるメッセージ本文のリクエストモデル
     """
-    message: str
+    message: str = Field(..., min_length=1, description="変換対象のメッセージ本文")
 
 class MessageResponse(BaseModel):
     """
-    レスポンスボディのスキーマ: 変換後のメッセージ
-    Schema for the response body: the converted message.
+    AIによって優しく変換されたメッセージのレスポンスモデル
     """
-    converted_message: str
+    converted_message: str = Field(..., description="優しく変換されたメッセージ本文")
+
+
+# --- Aggression Check Models (NEW) ---
+
+class AggressionCheckRequest(BaseModel):
+    """
+    メッセージの攻撃性チェック用リクエストモデル (MessageRequestと同じ構造)
+    """
+    message: str = Field(..., min_length=1, description="攻撃性チェック対象のメッセージ本文")
+
+class AggressionCheckResponse(BaseModel):
+    """
+    メッセージの攻撃性チェック結果のレスポンスモデル
+    """
+    is_aggressive: bool = Field(..., description="メッセージが攻撃的であるか (True/False)")
+    
+    # オプション：攻撃的だった場合に、なぜそう判断されたかの詳細
+    reason: str = Field(default="", description="攻撃的と判断された場合の説明")

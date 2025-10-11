@@ -1,55 +1,97 @@
 # backend/routers/message.py
 
 from fastapi import APIRouter, HTTPException, Depends, status
-from models import MessageRequest, MessageResponse 
-from auth_utils import get_current_user 
-from services import message_service # <<< サービス層をインポート
+# Import the new AggressionCheckResponse model
+from models import MessageRequest, MessageResponse, AggressionCheckResponse 
+from .auth_utils import get_current_user 
+from services import message_service # The Service layer handles AI logic
 
-# --- ルーター定義 ---
+# --- ROUTER DEFINITION ---
 message = APIRouter(
     prefix="/message", 
     tags=["Message Conversion"],
+    # Apply authentication dependency to all routes in this router
     dependencies=[Depends(get_current_user)] 
 )
 
-@message.post("/convert", response_model=MessageResponse)
-async def convert_message(request: MessageRequest, user_id: int = Depends(get_current_user)):
+# --- 1. Aggression Check Endpoint (NEW) ---
+@message.post("/check_aggression", response_model=AggressionCheckResponse)
+async def check_message(request: MessageRequest, user_id: int = Depends(get_current_user)):
     """
-    ユーザーからのメッセージを受け取り、
-    パートナーに送る優しく柔らかいメッセージ本文のみに変換して返します。
-    JWT認証が必須です。
+    Receives a message and determines if its tone is aggressive or negative using AI.
+    Requires JWT authentication.
     """
     user_message = request.message
     
     try:
-        # すべてのAIロジック（プロンプト、API呼び出し）はサービス層に委譲
+        # Delegate AI logic (prompting, API call) to the service layer
+        result = await message_service.check_message_aggression(user_message)
+        
+        # Router returns the structured boolean response
+        return AggressionCheckResponse(
+            is_aggressive=bool(result["is_aggressive"]),
+            reason=str(result["reason"])
+        )
+
+    except ValueError as e:
+        error_detail = str(e)
+        
+        # Translate specific service errors into public HTTP responses
+        if "GEMINI_CLIENT_UNAVAILABLE" in error_detail:
+             raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, 
+                detail="Message check service is unavailable. Please check the API key."
+            )
+        elif "GEMINI_API_ERROR" in error_detail:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
+                detail="The message check service is busy or reached its API limit. Please try again later."
+            )
+        else:
+            # Catch SERVICE_UNEXPECTED_ERROR or other issues
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
+                detail="An unexpected system error occurred during aggression check."
+            )
+
+# --- 2. Message Conversion Endpoint (Existing) ---
+@message.post("/convert", response_model=MessageResponse)
+async def convert_message(request: MessageRequest, user_id: int = Depends(get_current_user)):
+    """
+    Receives a user message and converts it into a soft, partner-friendly message body.
+    Requires JWT authentication.
+    """
+    user_message = request.message
+    
+    try:
+        # Delegate all AI logic (prompting, API call) to the service layer
         converted_text = await message_service.convert_message_for_partner(user_message)
         
-        # ルーターは最終的な成功レスポンスを返します
+        # Router returns the final success response
         return MessageResponse(converted_message=converted_text)
 
     except ValueError as e:
         error_detail = str(e)
         
-        # ルーターは、サービス層からの特定のエラーコードをパブリックなHTTPレスポンスに翻訳します
+        # Router translates specific service errors into public HTTP responses
         if "GEMINI_CLIENT_UNAVAILABLE" in error_detail:
              raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE, 
-                detail="メッセージ変換サービスが利用できません。APIキーを確認してください。"
+                detail="Message conversion service is unavailable. Please check the API key."
             )
         elif "CONVERSION_FAILED_EMPTY_RESPONSE" in error_detail:
              raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-                detail="AIによるメッセージ変換ができませんでした。別の言葉でお試しください。"
+                detail="AI failed to convert the message. Please try with different wording."
             )
         elif "GEMINI_API_ERROR" in error_detail:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-                detail="メッセージ変換サービスが混雑しているか、API制限に達しました。時間をおいて再度お試しください。"
+                detail="The message conversion service is busy or reached its API limit. Please try again later."
             )
         else:
-            # SERVICE_UNEXPECTED_ERRORやその他の予期せぬ問題
+            # Catch SERVICE_UNEXPECTED_ERROR or other unexpected issues
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-                detail="予期せぬシステムエラーが発生しました。"
+                detail="An unexpected system error occurred during message conversion."
             )
