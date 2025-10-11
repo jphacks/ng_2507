@@ -2,7 +2,7 @@
 
 from typing import Optional, Dict
 from passlib.context import CryptContext
-from models import Users, UserCreate, UserLogin
+from models import Users, UserCreate, UserLogin, BabyNameUpdate
 from routers.supabase_client import supabase # The only external dependency: the DB client
 from postgrest.exceptions import APIError as PostgrestAPIError
 
