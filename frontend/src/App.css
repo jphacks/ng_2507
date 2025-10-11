@@ -1,0 +1,65 @@
+.ChatBox {
+  background-color: #d0edff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  top: 90%;
+  width: 100%;
+}
+
+.TextBox {
+  background-color: #ffffff;
+  color: #000000;
+  font-size: 1.5rem;
+  padding: 10px;
+  border: 2px solid #cccccc;
+  border-radius: 5px;
+  outline: none;
+  flex: 1; /* 残りのスペースを埋める */
+  min-width: 0; /* flexアイテムの縮小を許可 */
+}
+
+.SendButton
+{
+  width: 20%;
+  min-width: 80px; /* 最小幅を確保 */
+  padding: 10px;
+  text-align: center;
+  background-color: #4da6ff;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  border: none;
+  border-radius: 5px;
+}
+
+.EMGButton {
+  background-color: #ff4d4d;
+  color: #ffffff;
+  padding: 1rem 2rem;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  margin-left: 200%;
+  display: block;
+  width: 150px;
+  height: 150px;
+}
+
+.PainButton {
+  background-color: #e6d47b;
+  color: #000000;
+  padding: 1rem 2rem;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  margin-left: 200%;
+  display: block;
+  width: 150px;
+  height: 150px;
+}
