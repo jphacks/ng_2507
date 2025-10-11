@@ -6,7 +6,6 @@ from models import MessageRequest, MessageResponse, AggressionCheckResponse
 from .auth_utils import get_current_user 
 from services import converter_service # The Service layer handles AI logic
 
-
 # --- ROUTER DEFINITION ---
 converter = APIRouter(
     prefix="/converter", 

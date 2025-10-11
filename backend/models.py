@@ -1,6 +1,8 @@
+# backend/models.py
+
 from pydantic import BaseModel, model_validator, EmailStr, Field
 from typing import Literal, Optional
-from datetime import date
+from datetime import date, datetime
 
 # --- 1. Mixin Model for Dad's Sign-up Input ---
 # This model holds the partner credentials required *only* during the POST request
@@ -59,6 +61,34 @@ class BabyNameUpdate(BaseModel):
 class TokenData(BaseModel):
     user_id: Optional[int] = None
     role: Optional[str] = None
+
+
+class Message(BaseModel):
+    """Defines the structure of a message record stored in the database."""
+    message_id: Optional[int] = None
+    sender_id: int = Field(..., description="The user_id of the person who sent the message.")
+    recipient_id: int = Field(..., description="The user_id of the person who received the message (usually the partner).")
+    original_content: str = Field(..., description="The original message content from the sender.")
+    # This field stores the AI-converted content, if the conversion feature was used.
+    converted_content: Optional[str] = Field(None, description="The AI-softened version of the message, if conversion was applied.")
+    sent_at: Optional[datetime] = Field(None, description="Timestamp when the message was recorded.")
+    is_read: bool = Field(False, description="Whether the recipient has read the message.")
+
+
+class MessageCreate(BaseModel):
+    """Input model for creating a new message."""
+    recipient_id: int = Field(..., description="The user_id of the intended recipient (partner).")
+    content: str = Field(..., min_length=1, description="The message content to be sent.")
+    # Optional field to indicate if the message should be stored with its converted version.
+    converted_content: Optional[str] = Field(None, description="Optional: The AI-softened version, if pre-processed by the client.")
+
+
+class MessageResponseWithSender(Message):
+    """Response model for retrieving messages, including the sender's role for context."""
+    sender_role: Literal["mom", "dad"] = Field(..., description="The role of the message sender.")
+    # We omit 'password' from the response if we were to combine with Users, but since we inherit from Message, this is fine.
+
+
 
 
 # --- Gemini スキーマ定義 ---
