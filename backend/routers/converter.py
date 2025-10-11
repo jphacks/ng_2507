@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Depends, status
 # Import the new AggressionCheckResponse model
 from models import MessageRequest, MessageResponse, AggressionCheckResponse 
-from .auth_utils import get_current_user 
+# REMOVED: from routers.auth_utils import get_current_user 
 from services import converter_service # The Service layer handles AI logic
 
 
@@ -11,22 +11,19 @@ from services import converter_service # The Service layer handles AI logic
 converter = APIRouter(
     prefix="/converter", 
     tags=["Message Conversion"],
-    # Apply authentication dependency to all routes in this router
-    dependencies=[Depends(get_current_user)] 
 )
 
-# --- 1. Aggression Check Endpoint ---
+# --- 1. Aggression Check Endpoint (NO AUTH) ---
 @converter.post("/check_aggression", response_model=AggressionCheckResponse)
-async def check_converter(request: MessageRequest, user_id: int = Depends(get_current_user)):
+async def check_converter(request: MessageRequest):
     """
     Receives a message and determines if its tone is aggressive or negative using AI.
-    Requires JWT authentication.
+    *** NO AUTHENTICATION REQUIRED ***
     """
     user_converter = request.message
     
     try:
         # Delegate AI logic (prompting, API call) to the service layer
-        # FIX 1: Updated function name to check_converter_aggression
         result = await converter_service.check_converter_aggression(user_converter) 
         
         # Router returns the structured boolean response
@@ -42,32 +39,35 @@ async def check_converter(request: MessageRequest, user_id: int = Depends(get_cu
         if "GEMINI_CLIENT_UNAVAILABLE" in error_detail:
               raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE, 
-                detail="Message check service is unavailable. Please check the API key."
+                detail="Message conversion service is unavailable. Please check the API key."
+              )
+        elif "CONVERSION_FAILED_EMPTY_RESPONSE" in error_detail:
+              raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
+                detail="AI failed to convert the message. Please try with different wording."
               )
         elif "GEMINI_API_ERROR" in error_detail:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-                detail="The message check service is busy or reached its API limit. Please try again later."
+                detail="The message conversion service is busy or reached its API limit. Please try again later."
             )
         else:
-            # Catch SERVICE_UNEXPECTED_ERROR or other issues
+            # Catch SERVICE_UNEXPECTED_ERROR or other unexpected issues
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-                detail="An unexpected system error occurred during aggression check."
+                detail="An unexpected system error occurred during message conversion."
             )
 
-# --- 2. Message Conversion Endpoint (Existing) ---
 @converter.post("/convert", response_model=MessageResponse)
-async def convert_converter(request: MessageRequest, user_id: int = Depends(get_current_user)):
+async def convert_converter(request: MessageRequest):
     """
     Receives a user message and converts it into a soft, partner-friendly message body.
-    Requires JWT authentication.
+    *** NO AUTHENTICATION REQUIRED ***
     """
     user_converter = request.message
     
     try:
         # Delegate all AI logic (prompting, API call) to the service layer
-        # FIX 2: Updated function name to convert_converter_for_partner
         converted_text = await converter_service.convert_converter_for_partner(user_converter) 
         
         # Router returns the final success response
@@ -98,3 +98,5 @@ async def convert_converter(request: MessageRequest, user_id: int = Depends(get_
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
                 detail="An unexpected system error occurred during message conversion."
             )
+
+

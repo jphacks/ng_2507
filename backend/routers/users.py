@@ -1,30 +1,22 @@
 # backend/routers/users.py
 
 from fastapi import APIRouter, HTTPException, status, Depends
-from models import Users, UserLogin, UserCreate, BabyNameUpdate # <-- Added BabyNameUpdate
-from auth_utils import create_access_token # JWT issuance
-from services import users_service # <<< Import the Service Layer!
+from models import Users, UserLogin, UserCreate, BabyNameUpdate, UserSafeResponse 
+from routers.auth_utils import create_access_token 
+from services import users_service 
 from datetime import timedelta
-from auth_utils import ACCESS_TOKEN_EXPIRE_MINUTES
-from auth_utils import get_current_user # Dependency for authenticated users
+from routers.auth_utils import ACCESS_TOKEN_EXPIRE_MINUTES
+from routers.auth_utils import get_current_user 
 
 user = APIRouter(prefix="/user", tags=["User & Auth"])
 
-# --- 1. USER REGISTRATION ---
-@user.post("", response_model=Users, status_code=status.HTTP_201_CREATED, summary="Register a new Mom or Dad user.")
+@user.post("", response_model=UserSafeResponse, status_code=status.HTTP_201_CREATED, summary="Register a new Mom or Dad user.")
 async def create_user(user_data: UserCreate):
-    """Registers a new user (mom or dad), delegating all business logic to the service."""
-    
     try:
-        # ALL LOGIC is handled by the service. The router just calls it.
-        created_user = await users_service.create_new_user(user_data)
-        
-        # Router cleans up the password field before returning 
-        created_user.password = "***"
-        return created_user
+        created_user = await users_service.create_new_user(user_data) 
+        return UserSafeResponse.model_validate(created_user)
 
     except ValueError as e:
-        # Translate the specific internal service error codes into public HTTP responses
         error_detail = str(e)
         if "USER_EXISTS" in error_detail:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists.")
@@ -38,62 +30,47 @@ async def create_user(user_data: UserCreate):
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An unexpected registration error occurred.")
 
     except Exception:
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Database error during user creation.")
+          raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Database error during user creation.")
 
 
-# --- 2. USER LOGIN ---
 @user.post("/login", summary="Authenticate a user and issue a JWT.")
 async def login_user(login_data: UserLogin):
-    """
-    Authenticates a user by calling the service layer and returns an access token (JWT) on success.
-    """
     
-    # 1. Authenticate the user by calling the service
     user_record = await users_service.authenticate_user_login(login_data.email, login_data.password)
 
     if not user_record:
-        # Router throws the HTTP error
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
     
-    # 2. SUCCESS! Router handles the non-business logic (JWT generation)
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     
     access_token = create_access_token(
-        data={"user_id": user_record["user_id"], "role": user_record["role"]},
+        data={"user_id": user_record["user_id"], "role": user_record["mom_or_dad"]},
         expires_delta=access_token_expires
     )
     
-    # 3. Router returns the final response body
     return {
         "access_token": access_token, 
         "token_type": "bearer",
         "user_id": user_record["user_id"], 
-        "role": user_record["role"]
+        "role": user_record["mom_or_dad"]
     }
 
-
-# --- 3. BABY NAME ENDPOINTS (CONSOLIDATED FROM babyname.py) ---
 
 @user.get("/babyname", summary="Retrieve the baby name for the authenticated couple")
 async def get_babyname(
     user_id: int = Depends(get_current_user)
 ):
-    """
-    Retrieves the baby name by calling the service layer, which handles Mom/Dad/partner logic.
-    """
     try:
-        # Service handles all complexity (role check, partner ID lookup)
-        babyname_str = await users_service.get_babyname_by_user_id(user_id)
+        babyname_str = await users_service.get_babyname_info(user_id)
         return {"babyname": babyname_str}
 
     except ValueError as e:
         error_detail = str(e)
         
-        # Translate service errors into HTTP exceptions
         if "USER_NOT_FOUND" in error_detail:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Authenticated user not found.")
         elif "DAD_NOT_LINKED" in error_detail:
@@ -108,11 +85,9 @@ async def get_babyname(
 
 @user.patch("/babyname", status_code=status.HTTP_200_OK, summary="Update the baby name (Mom only)")
 async def set_babyname(update: BabyNameUpdate, user_id: int = Depends(get_current_user)):
-    """Allows only the Mom to set or change the baby name."""
     
     try:
-        # Service handles the role check and the database update
-        await users_service.set_babyname_by_user_id(user_id, update)
+        await users_service.set_babyname_for_mom(user_id, update)
         
         return {"status": "success", "message": "Baby name updated."}
 
@@ -125,10 +100,8 @@ async def set_babyname(update: BabyNameUpdate, user_id: int = Depends(get_curren
 
 @user.delete("/babyname", status_code=status.HTTP_204_NO_CONTENT, summary="Remove the baby name (Mom only)")
 async def delete_babyname(user_id: int = Depends(get_current_user)):
-    """Allows only the Mom to remove the baby name."""
     
     try:
-        # Service handles the role check and the database deletion (setting to NULL)
         await users_service.delete_babyname_by_user_id(user_id)
         return
 
