@@ -38,8 +38,13 @@ class UserSafeResponse(BaseModel):
     mom_or_dad: Literal["mom", "dad"]
     partner_id: Optional[int] = None
 
+
+class UserIdRequest(BaseModel):
+    user_id: int = Field(..., description="操作対象のユーザーID")
+
 class BabyNameUpdate(BaseModel):
-    babyname: Optional[str] = None
+    user_id: int = Field(..., description="操作対象のユーザーID") 
+    babyname: str = Field(..., description="新しい赤ちゃんの名前")
 
 class Token(BaseModel):
     access_token: str
