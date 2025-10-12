@@ -81,15 +81,11 @@ async def create_new_user(user_data: UserCreate) -> Users:
     user_dict["partner_id"] = partner_id 
 
     try:
-        # Pylanceエラーを回避するため、select('*').single()を削除。
-        # 代わりに、挿入されたレコードがリストで返されることを想定して処理を修正。
         response = supabase.table("users").insert(user_dict).execute()
 
-        # レスポンスがリストであり、要素が含まれているかを確認
         if not response.data or not isinstance(response.data, list) or len(response.data) == 0:
             raise Exception("DB_INSERT_FAILED")
 
-        # 挿入された最初のレコード（辞書）を取得してモデルを検証
         return Users.model_validate(response.data[0])
 
     except Exception:
@@ -126,12 +122,12 @@ async def get_babyname_info(user_id: int) -> Optional[str]:
     if not user:
         raise ValueError("USER_NOT_FOUND")
 
-    role = user.get("mom_or_dad")
+    mom_or_dad = user.get("mom_or_dad")
     
-    if role == "mom":
+    if mom_or_dad == "mom":
         return user.get("babyname")
 
-    elif role == "dad":
+    elif mom_or_dad == "dad":
         partner_id = user.get("partner_id")
         
         if not partner_id:
@@ -151,13 +147,22 @@ async def get_babyname_info(user_id: int) -> Optional[str]:
 
 async def set_babyname_for_mom(user_id: int, update: BabyNameUpdate) -> None:
     
-    user_response = supabase.table("users").select("mom_or_dad").eq("user_id", user_id).single().execute()
-    user = user_response.data
+    try:
+        user_response = supabase.table("users").select("mom_or_dad").eq("user_id", user_id).single().execute()
+        user = user_response.data
+    except PostgrestAPIError:
+        raise ValueError("USER_NOT_FOUND") 
 
-    if not user or user.get("mom_or_dad") != "mom":
-        raise ValueError("FORBIDDEN_MOM_ONLY")
+    if not user:
+        raise ValueError("USER_NOT_FOUND") 
 
-    supabase.table("users").update({"babyname": update.babyname}).eq("user_id", user_id).execute()
+    if user.get("mom_or_dad") != "mom":
+        raise ValueError("FORBIDDEN_MOM_ONLY") 
+
+    try:
+        supabase.table("users").update({"babyname": update.babyname}).eq("user_id", user_id).execute()
+    except PostgrestAPIError as e:
+        raise Exception(f"DB_UPDATE_FAILED: {e}")
 
 
 async def delete_babyname_by_user_id(user_id: int) -> None:
