@@ -28,7 +28,7 @@ Gemini APIがメッセージの「トゲ」を客観的に認識し、不適切�
 * 
 ### 注力したこと（こだわり等）
 * レイヤードアーキテクチャ: AIロジックをサービス層に完全に隔離し、ルーター層はHTTPエラー処理と依存性解決のみを行いました。
-* 
+* サインイン・ログイン：JWTを利用し、両親のみがデータを共有できる仕組みを作りました。
 
 ## 開発技術
 ### 活用した技術
@@ -41,6 +41,7 @@ Gemini APIがメッセージの「トゲ」を客観的に認識し、不適切�
 * Python / FastAPI
 * Pydantic
 * CircleCI
+* React
 
 #### デバイス
 
@@ -50,5 +51,5 @@ Gemini APIがメッセージの「トゲ」を客観的に認識し、不適切�
 * メッセージ攻撃性チェックAPI
 
 **特に力を入れた部分**
-* 構造化出力を強制したメッセージ判定ロジック: backend/services/message_service.py
-* 攻撃性チェックを実装したAPIエンドポイント: backend/routers/message.py
+* 構造化出力を強制したメッセージ判定ロジック: backend/services/converter_service.py
+* 攻撃性チェックを実装したAPIエンドポイント: backend/routers/converter.py
